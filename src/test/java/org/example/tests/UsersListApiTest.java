@@ -2,15 +2,12 @@ package org.example.tests;
 
 import io.restassured.response.Response;
 import org.example.utils.ConfigReader;
-import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.util.List;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.hasSize;
 
 public class UsersListApiTest extends BaseApiTest {
 
@@ -25,16 +22,17 @@ public class UsersListApiTest extends BaseApiTest {
                 .spec(reqSpec)
                 .queryParam("page", page)
                 .when()
-                .get(endpoint)
-                .then()
-                .statusCode(200)
-                .body("page", equalTo(page))
-                .body("per_page", equalTo(expectedPerPage))
-                .body("data", hasSize(expectedSize))
-                .extract()
-                .response();
+                .get(endpoint);
 
+        int actualPage = response.jsonPath().getInt("page");
+        int actualPerPage = response.jsonPath().getInt("per_page");
         List<Map<String, Object>> users = response.jsonPath().getList("data");
+
+        ApiAssert.assertEquals("statusCode == 200", response.statusCode(), 200);
+        ApiAssert.assertEquals("page == " + page, actualPage, page);
+        ApiAssert.assertEquals("per_page == " + expectedPerPage, actualPerPage, expectedPerPage);
+        ApiAssert.assertEquals("data.length == " + expectedSize, users.size(), expectedSize);
+
         boolean hasValidUser = users.stream().anyMatch(user -> {
             Object lastName = user.get("last_name");
             Object avatar = user.get("avatar");
@@ -42,6 +40,6 @@ public class UsersListApiTest extends BaseApiTest {
                     && avatar != null && !avatar.toString().isBlank();
         });
 
-        Assert.assertTrue(hasValidUser, "Tidak ada user dengan last_name dan avatar yang valid.");
+        ApiAssert.assertTrue("at least one user has last_name and avatar", hasValidUser, "usersCount=" + users.size());
     }
 }

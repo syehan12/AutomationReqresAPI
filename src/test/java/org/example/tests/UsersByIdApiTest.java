@@ -2,14 +2,11 @@ package org.example.tests;
 
 import io.restassured.response.Response;
 import org.example.utils.ConfigReader;
-import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.equalTo;
 
 public class UsersByIdApiTest extends BaseApiTest {
 
@@ -19,15 +16,18 @@ public class UsersByIdApiTest extends BaseApiTest {
         String expectedDomain = ConfigReader.get("expected.email.domain");
         String endpoint = ConfigReader.get("user.by.id.endpoint");
 
-        given()
+        Response response = given()
                 .spec(reqSpec)
                 .pathParam("userId", userId)
                 .when()
-                .get(endpoint)
-                .then()
-                .statusCode(200)
-                .body("data.id", equalTo(userId))
-                .body("data.email", containsString(expectedDomain));
+                .get(endpoint);
+
+        int actualId = response.jsonPath().getInt("data.id");
+        String actualEmail = response.jsonPath().getString("data.email");
+
+        ApiAssert.assertEquals("statusCode == 200", response.statusCode(), 200);
+        ApiAssert.assertEquals("data.id == " + userId, actualId, userId);
+        ApiAssert.assertContains("data.email contains " + expectedDomain, actualEmail, expectedDomain);
     }
 
     @Test
@@ -39,13 +39,11 @@ public class UsersByIdApiTest extends BaseApiTest {
                 .spec(reqSpec)
                 .pathParam("userId", userId)
                 .when()
-                .get(endpoint)
-                .then()
-                .statusCode(404)
-                .extract()
-                .response();
+                .get(endpoint);
 
         Map<?, ?> bodyMap = response.as(Map.class);
-        Assert.assertTrue(bodyMap.isEmpty(), "Expected empty JSON object {}, actual: " + response.asString());
+
+        ApiAssert.assertEquals("statusCode == 404", response.statusCode(), 404);
+        ApiAssert.assertTrue("body is empty JSON {}", bodyMap.isEmpty(), "actual: " + response.asString());
     }
 }
